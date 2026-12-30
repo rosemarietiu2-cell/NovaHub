@@ -13,6 +13,7 @@ local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local TeleportService = game:GetService("TeleportService")
+local RunService = game:GetService("RunService")
 
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
@@ -921,6 +922,175 @@ Connect(UserInputService.InputBegan, function(input, gameProcessed)
 end)
 
 --==================================================
+-- AIMBOT SETTINGS
+--==================================================
+
+local AimbotEnabled = false
+local Aiming = false
+local AimbotKey = Enum.KeyCode.LeftShift
+local WaitingForKey = false
+
+local FovRadius = 50
+
+local Camera = workspace.CurrentCamera
+
+-- FOV Circle
+local FovCircle = Drawing.new("Circle")
+
+FovCircle.Radius = FovRadius
+FovCircle.Color = Color3.fromRGB(255, 255, 0)
+FovCircle.Thickness = 1
+FovCircle.Transparency = 0.6
+FovCircle.Filled = false
+FovCircle.Visible = false
+
+-- Find closest target
+local function GetClosestTarget()
+    local closest = nil
+    local shortest = math.huge
+
+    local myCharacter = LocalPlayer.Character
+    local myHead = myCharacter
+        and myCharacter:FindFirstChild("Head")
+
+    if not myHead then
+        return nil
+    end
+
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer then
+            local character = player.Character
+
+            if character then
+                local humanoid = character:FindFirstChildOfClass("Humanoid")
+                local head = character:FindFirstChild("Head")
+
+                if humanoid and humanoid.Health > 0 and head then
+                    local screenPosition, onScreen =
+                        Camera:WorldToViewportPoint(head.Position)
+
+                    if onScreen then
+                        local screenPoint = Vector2.new(
+                            screenPosition.X,
+                            screenPosition.Y
+                        )
+
+                        local distanceFromCenter =
+                            (screenPoint - FovCircle.Position).Magnitude
+
+                        local distance3D =
+                            (head.Position - myHead.Position).Magnitude
+
+                        if distanceFromCenter <= FovRadius
+                            and distance3D < shortest then
+
+                            shortest = distance3D
+                            closest = head
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    return closest
+end
+
+-- Toggle button
+local AimbotButton
+
+AimbotButton = SettingsButton("Aimbot: OFF", 7, function()
+    AimbotEnabled = not AimbotEnabled
+
+    AimbotButton.Text = AimbotEnabled
+        and "Aimbot: ON"
+        or "Aimbot: OFF"
+
+    AimbotButton.TextColor3 = AimbotEnabled
+        and Theme.Accent
+        or Theme.Text
+
+    FovCircle.Visible = AimbotEnabled
+
+    if not AimbotEnabled then
+        Aiming = false
+    end
+end)
+
+-- Keybind button
+local KeybindButton
+
+KeybindButton = SettingsButton(
+    "Aimbot Keybind: LeftShift",
+    8,
+    function()
+        WaitingForKey = true
+        KeybindButton.Text = "Press any key..."
+    end
+)
+
+-- Key input
+Connect(UserInputService.InputBegan, function(input, gameProcessed)
+
+    if WaitingForKey then
+        if input.UserInputType == Enum.UserInputType.Keyboard
+            and input.KeyCode ~= Enum.KeyCode.Unknown then
+
+            AimbotKey = input.KeyCode
+            WaitingForKey = false
+
+            KeybindButton.Text =
+                "Aimbot Keybind: " .. AimbotKey.Name
+        end
+
+        return
+    end
+
+    if gameProcessed or not AimbotEnabled then
+        return
+    end
+
+    if input.KeyCode == AimbotKey then
+        Aiming = true
+    end
+end)
+
+Connect(UserInputService.InputEnded, function(input)
+    if input.KeyCode == AimbotKey then
+        Aiming = false
+    end
+end)
+
+-- Main aiming loop
+Connect(RunService.RenderStepped, function()
+    if not Running then
+        return
+    end
+
+    Camera = workspace.CurrentCamera
+
+    if not Camera then
+        return
+    end
+
+    FovCircle.Position = Vector2.new(
+        Camera.ViewportSize.X / 2,
+        Camera.ViewportSize.Y / 2
+    )
+
+    if AimbotEnabled and Aiming then
+        local target = GetClosestTarget()
+
+        if target then
+            Camera.CFrame = CFrame.new(
+                Camera.CFrame.Position,
+                target.Position
+            )
+        end
+    end
+end)
+
+--==================================================
 -- 16. MOVEMENT SETTINGS
 --==================================================
 
@@ -1143,6 +1313,12 @@ Unload = function()
         end
     end
 
+
+    if FovCircle then
+    FovCircle:Remove()
+    FovCircle = nil
+end
+    
     table.clear(Connections)
     ScreenGui:Destroy()
 
