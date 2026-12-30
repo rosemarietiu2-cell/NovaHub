@@ -498,9 +498,9 @@ local PlayerCountLabel = CreateStatCard(
     0
 )
 
-local ServerAgeLabel = CreateStatCard(
-    "ServerAge",
-    "SERVER AGE",
+local PlayerServerTimeLabel = CreateStatCard(
+    "PlayerServerTime",
+    "PLAYER-SERVER TIME",
     "00:00:00",
     "Current session uptime",
     0.5
@@ -522,18 +522,13 @@ end)
 
 UpdatePlayerCount()
 
-local SessionStart = workspace:GetServerTimeNow()
+local SessionStart = time()
 
 task.spawn(function()
     while Running and ScreenGui.Parent do
-        local serverStart = workspace:GetAttribute("ServerStartTime")
 
-        local startTime = typeof(serverStart) == "number"
-            and serverStart
-            or SessionStart
-
-        local elapsed = workspace:GetServerTimeNow() - startTime
-        ServerAgeLabel.Text = FormatTime(elapsed)
+        local elapsed = time() - SessionStart
+        PlayerServerTimeLabel.Text = FormatTime(elapsed)
 
         task.wait(1)
     end
