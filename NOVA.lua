@@ -721,10 +721,30 @@ local function AddPlayer(player)
 	end)
 
 	Connect(teleportButton.MouseButton1Click, function()
-		if player.Parent == Players then
-			print("[NOVA] Teleport requested:", player.Name)
-		end
-	end)
+    if player.Parent ~= Players then
+        return
+    end
+
+    local character = LocalPlayer.Character
+    local targetCharacter = player.Character
+
+    if not character or not targetCharacter then
+        return
+    end
+
+    local targetRoot = targetCharacter:FindFirstChild("HumanoidRootPart")
+
+    if not targetRoot then
+        return
+    end
+
+    -- Teleport beside the selected player
+    local destination = targetRoot.CFrame * CFrame.new(3, 0, 0)
+
+    character:PivotTo(destination)
+
+    print("[NOVA] Teleported to:", player.Name)
+end)
 
 	task.spawn(function()
 		local success, image = pcall(function()
